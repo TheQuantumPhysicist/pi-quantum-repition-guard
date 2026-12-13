@@ -1,4 +1,4 @@
-# pi-repetition-guard (fork)
+# pi-quantum-repition-guard
 
 A repetition-loop guard for the [Pi coding agent](https://pi.dev/): it detects
 runaway text loops and repeated tool calls, then aborts, blocks, steers, and (if
@@ -29,6 +29,8 @@ compact mechanics, same retry budget, same `/runaway` command.
 ## Install
 
 ```bash
+pi install git:github.com/TheQuantumPhysicist/pi-quantum-repition-guard
+# or from a local checkout:
 pi install /home/samer/Misc/pi-repetition-guard
 ```
 

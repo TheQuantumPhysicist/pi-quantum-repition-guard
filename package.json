@@ -1,7 +1,7 @@
 {
-  "name": "@thequantumphysicist/pi-repetition-guard",
+  "name": "@thequantumphysicist/pi-quantum-repition-guard",
   "version": "0.4.0",
-  "description": "A repetition-loop guard for the Pi coding agent: English fork of @capdiem/pi-repetition-guard with code-aware detection",
+  "description": "Repetition-loop guard for the Pi coding agent: catches runaway thinking and tool-call loops, aborts, and re-steers. Code-aware English fork of @capdiem/pi-repetition-guard",
   "type": "module",
   "pi": {
     "extensions": [
@@ -26,7 +26,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/TheQuantumPhysicist/pi-repetition-guard.git"
+    "url": "git+https://github.com/TheQuantumPhysicist/pi-quantum-repition-guard.git"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
