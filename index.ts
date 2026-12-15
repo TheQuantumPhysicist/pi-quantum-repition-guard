@@ -29,6 +29,10 @@ import {
  *    on `tool_call`; intervened by blocking the repetitive call (block +
  *    terminate) and steering.
  *
+ * Recovery prompts are delivered on `agent_settled` — after the aborted run
+ * has fully unwound — so they start a fresh run instead of stranding in the
+ * dead run's steering queue.
+ *
  * Shared control: `/runaway on|off` (user-only), retry budget of 2 steers per
  * logical user turn (escalated wording 1→2). When the budget is exhausted we
  * auto-compact the context and retry once more (`MAX_COMPACTION_RETRIES`), then
@@ -65,11 +69,10 @@ export default function repetitionGuardExtension(pi: ExtensionAPI): void {
   };
 
   /**
-   * Fire the queued compact-and-continue at a run settle point (`message_end`
-   * for text loops, `agent_end` for tool loops) — same race-free discipline as
-   * the steer delivery. On completion the retry budget resets and a "continue"
-   * steer re-runs the task against the shrunk context. On failure we keep the
-   * existing give-up behavior.
+   * Fire the queued compact-and-continue at the settle point — after the aborted
+   * run has fully unwound, so compaction never fights the dying run. On completion
+   * the retry budget resets and a "continue" prompt re-runs the task against the
+   * shrunk context. On failure we keep the existing give-up behavior.
    */
   const maybeFireCompact = (ctx: ExtensionContext): void => {
     if (!pendingCompact) return;
@@ -85,7 +88,7 @@ export default function repetitionGuardExtension(pi: ExtensionAPI): void {
         budget.reset();
         const steer = buildPostCompactSteer();
         budget.recordSentSteer(steer);
-        diag("compaction complete — sending continue steer");
+        diag("compaction complete — sending continue prompt");
         pi.sendUserMessage(steer, { deliverAs: "steer" });
       },
       onError: (error) => {
@@ -154,26 +157,26 @@ export default function repetitionGuardExtension(pi: ExtensionAPI): void {
     };
   });
 
-  // Send the text steer once the aborted message is finalized (race-free).
-  pi.on("message_end", (event, ctx) => {
-    if (event.message.role !== "assistant") return;
+  // Recovery delivery happens at `agent_settled`, the only point where the
+  // aborted run has fully unwound. `message_end`/`agent_end` fire while
+  // isStreaming is still true, so a steer sent there is queued into the dying
+  // run's steering queue, which an abort never drains — the message strands as
+  // a "queued steer" that nothing consumes (observed in Pi Web). At settled,
+  // agent-session defers prompt() and then starts a fresh run with it.
+  pi.on("agent_settled", (_event, ctx) => {
     maybeFireCompact(ctx);
-    if (!pendingSteer) return;
-    const steer = pendingSteer;
+    if (pendingCompact) return; // the post-compact continue-prompt resumes the task
+    if (!enabled) {
+      pendingSteer = undefined;
+      pendingToolSteer = undefined;
+      return;
+    }
+    const steer = pendingSteer ?? pendingToolSteer;
+    if (!steer) return;
     pendingSteer = undefined;
-    budget.recordSentSteer(steer);
-    diag("sending text steer retry");
-    pi.sendUserMessage(steer, { deliverAs: "steer" });
-  });
-
-  // Send the tool-loop steer after the (terminated) run settles.
-  pi.on("agent_end", (event, ctx) => {
-    maybeFireCompact(ctx);
-    if (!pendingToolSteer) return;
-    const steer = pendingToolSteer;
     pendingToolSteer = undefined;
     budget.recordSentSteer(steer);
-    diag("sending tool-loop steer retry");
+    diag("run settled — sending recovery prompt");
     pi.sendUserMessage(steer, { deliverAs: "steer" });
   });
 
