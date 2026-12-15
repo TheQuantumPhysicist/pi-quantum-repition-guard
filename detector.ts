@@ -9,7 +9,7 @@
 // 3. Tool-loop rule that does not block honest edit → test convergence runs.
 
 // ── Tunable defaults (fixed, not user-configurable) ─────────────────────────
-export const GUARD_STEER_MAX_RETRIES = 2;
+export const GUARD_STEER_MAX_RETRIES = 5;
 /** Max auto-compact-and-continue cycles per logical user turn. After the retry
  *  budget is exhausted we compact the context and retry once more (cap=1), then
  *  give up. Hard-capped so the guard itself can never loop forever. */
